@@ -1,0 +1,44 @@
+﻿@page "/employee/detail/{id:int}"
+@inject HttpClient Http
+@using EmployeeEvidence.Shared.Dto
+
+@if (Employee == null)
+{
+    <p><em>Loading...</em></p>
+}
+else
+{
+    <div class="container-fluid">
+        <dl class="row">
+
+            <dt class="col-sm-5">Name:</dt>
+            <dd class="col-sm-7">@Employee.Name</dd>
+
+            <dt class="col-sm-5">Surname:</dt>
+            <dd class="col-sm-7">@Employee.Surname</dd>
+
+            <dt class="col-sm-5">Birth Date:</dt>
+            <dd class="col-sm-7">@Employee.BirthDate.ToShortDateString()</dd>
+
+            <dt class="col-sm-5">Position:</dt>
+            <dd class="col-sm-7">@(Employee.Position?.Name ?? "-")</dd>
+
+            <dt class="col-sm-5">IP Address:</dt>
+            <dd class="col-sm-7">@Employee.IPAddress</dd>
+
+            <dt class="col-sm-5">Locality:</dt>
+            <dd class="col-sm-7">@Employee.IPCountryCode</dd>
+        </dl>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+    public EmployeeDto Employee { get; set; } = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        Employee = await Http.GetFromJsonAsync<EmployeeDto>($"api/employees/{Id}") ?? new EmployeeDto();
+    }
+}

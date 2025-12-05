@@ -1,0 +1,110 @@
+﻿@page "/employees/json-load"
+@inject HttpClient Http
+@using System.Text.Json
+@using EmployeeEvidence.Shared.Dto
+@using System.Text.Json.Nodes
+
+<h4>Employees</h4>
+<p>
+    <InputFile OnChange="e => EmployeesJsonFile = e.File" accept=".json" />
+</p>
+
+<h4>Positions</h4>
+<p>
+    <InputFile OnChange="e => PositionsJsonFile = e.File" accept=".json" />
+</p>
+
+@if (!string.IsNullOrEmpty(SuccessMessage))
+{
+    <div class="alert alert-success mt-3" role="alert">
+        @SuccessMessage
+    </div>
+}
+
+@if (!string.IsNullOrEmpty(ErrorMessage))
+{
+    <div class="alert alert-danger mt-3" role="alert">
+        @ErrorMessage
+    </div>
+}
+
+<button class="btn btn-secondary" @onclick="Cancel">Cancel</button>
+<button class="btn btn-primary" @onclick="LoadDataFromJsons">Load</button>
+
+@code {
+    [CascadingParameter]
+    BlazoredModalInstance Modal { get; set; } = default!;
+
+    private string ErrorMessage = string.Empty;
+    private string SuccessMessage = string.Empty;
+
+    private IBrowserFile EmployeesJsonFile = null!;
+    private IBrowserFile PositionsJsonFile = null!;
+
+    private async Task LoadDataFromJsons()
+    {
+        ErrorMessage = SuccessMessage = string.Empty;
+
+        if (EmployeesJsonFile == null || PositionsJsonFile == null)
+        {
+            ErrorMessage = "Both Employees and Positions JSON files need to be selected";
+            return;
+        }
+
+        try
+        {
+            if (!(await SendJsonFile("api/positions/json", PositionsJsonFile)
+                  && await SendJsonFile("api/employees/json", EmployeesJsonFile)))
+            {
+                return;
+            }
+
+            StateHasChanged();
+
+            await Task.Delay(2000);
+            await Modal.CloseAsync(ModalResult.Ok());
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"An error occurred while loading the files: {ex.Message}";
+        }
+    }
+
+    private async Task<bool> SendJsonFile(string url, IBrowserFile file)
+    {
+        using var content = new MultipartFormDataContent();
+
+        var buffer = new byte[file.Size];
+
+        using (var fileStream = file.OpenReadStream())
+        {
+            var bytesRead = await fileStream.ReadAsync(buffer, 0, (int)file.Size);
+            if (bytesRead != file.Size)
+            {
+                ErrorMessage = $"Error reading {file.Name}";
+                return false;
+            }
+        }
+
+        var fileContent = new ByteArrayContent(buffer);
+        fileContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(file.ContentType);
+        content.Add(fileContent, "file", file.Name);
+
+        var response = await Http.PostAsync(url, content);
+        if (!response.IsSuccessStatusCode)
+        {
+            var message = await response.Content.ReadAsStringAsync();
+            ErrorMessage = $"{file.Name}: {message}";
+            return false;
+        }
+
+        if (string.IsNullOrEmpty(SuccessMessage))
+            SuccessMessage += $"Successfully imported {file.Name}";
+        else
+            SuccessMessage += $", {file.Name}";
+
+        return true;
+    }
+
+    private async Task Cancel() => await Modal.CancelAsync();
+}

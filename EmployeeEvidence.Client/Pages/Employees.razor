@@ -1,0 +1,91 @@
+﻿@page "/employees"
+@inject HttpClient Http
+@inject IModalService ModalService
+@inject NavigationManager NavigationManager
+@using Blazored.Modal
+@using EmployeeEvidence.Shared.Dto
+
+<PageTitle>Employees</PageTitle>
+
+<h1>Employees</h1>
+
+@if (_employees == null)
+{
+    <p><em>Loading...</em></p>
+}
+else
+{
+    <div class="mb-3">
+        <button class="btn btn-primary" @onclick="AddEmployee">Add Employee</button>
+        <button class="btn btn-primary" @onclick="LoadJsons">Load from JSON</button>
+    </div>
+
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>BirthDate</th>
+                <th>Position</th>
+                <th>Locality</th>
+                <th/>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var employee in _employees)
+            {
+                <tr>
+                    <td>
+                        <a href="#" @onclick:preventDefault @onclick="() => EmployeeOnClick(employee.ID)">
+                            @employee.FullName
+                        </a>
+                    </td>
+                    <td>@employee.BirthDate.ToShortDateString()</td>
+                    <td>@(employee.Position?.Name ?? "-")</td>
+                    <td>@(!string.IsNullOrEmpty(employee.IPCountryCode) ? employee.IPCountryCode : "-")</td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-primary" @onclick="() => EditEmployee(employee.ID)">
+                            Edit
+                        </button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<EmployeeDto>? _employees;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadEmployees();
+    }
+
+    private void EmployeeOnClick(int id)
+    {
+        var parameters = new ModalParameters();
+        parameters.Add("id", id);
+
+        var options = new ModalOptions();
+
+        ModalService.Show<EmployeeDetail>("Employee detail", parameters, options);
+    }
+
+    private void AddEmployee() => NavigationManager.NavigateTo("/employees/add");
+
+    private void EditEmployee(int id) => NavigationManager.NavigateTo($"/employees/edit/{id}");
+
+    private async Task LoadJsons()
+    {
+        var modal = ModalService.Show<EmployeesJson>("Load data from JSON");
+
+        var result = await modal.Result;
+        if (result.Confirmed)
+            await LoadEmployees();
+    }
+
+    private async Task LoadEmployees()
+    {
+        _employees = await Http.GetFromJsonAsync<List<EmployeeDto>>("api/employees");
+    }
+}

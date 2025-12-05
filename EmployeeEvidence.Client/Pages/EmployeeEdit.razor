@@ -1,0 +1,108 @@
+﻿@page "/employees/edit/{id:int}"
+@inject HttpClient Http
+@inject NavigationManager NavigationManager
+@using EmployeeEvidence.Shared.Dto
+
+<PageTitle>Edit employee</PageTitle>
+
+<h1>Edit employee</h1>
+
+@if (!string.IsNullOrEmpty(ServerErrorMessage))
+{
+    <div class="alert alert-danger mt-3" role="alert">
+        @ServerErrorMessage
+    </div>
+}
+
+<EditForm Model="Employee" OnValidSubmit="HandleFormSubmit">
+    <DataAnnotationsValidator />
+
+    <div class="row mb-3">
+        <div class="col-12">
+            <label for="name">Name</label>
+            <InputText id="name" class="form-control" @bind-Value="Employee.Name" />
+            <ValidationMessage For="@(() => Employee.Name)" />
+        </div>
+    </div>
+    <div class="row mb-3">
+        <div class="col-12">
+            <label for="surname">Surname</label>
+            <InputText id="surname" class="form-control" @bind-Value="Employee.Surname" />
+            <ValidationMessage For="@(() => Employee.Surname)" />
+        </div>
+    </div>
+    <div class="row mb-3">
+        <div class="col-12">
+            <label for="birthdate">BirthDate</label>
+            <InputDate id="birthdate" class="form-control" @bind-Value="Employee.BirthDate" />
+            <ValidationMessage For="@(() => Employee.BirthDate)" />
+        </div>
+    </div>
+    <div class="row mb-3">
+        <div class="col-12">
+            <label for="position">Position</label>
+            <InputSelect id="position" class="form-control" @bind-Value="Employee.PositionID">
+                <option value="0">--- Select position ---</option>
+                @foreach (var position in Positions)
+                {
+                    @if (position.ID == Employee.Position?.ID)
+                    {
+                        <option selected value="@position.ID">@position.Name</option>
+                    }
+                    else
+                    {
+                        <option value="@position.ID">@position.Name</option>
+                    }
+                }
+            </InputSelect>
+            <ValidationMessage For="@(() => Employee.PositionID)" />
+        </div>
+    </div>
+    <div class="row mb-3">
+        <div class="col-12">
+            <label for="ip">IP Address</label>
+            <InputText id="ip" class="form-control" @bind-Value="Employee.IPAddress" />
+            <ValidationMessage For="@(() => Employee.IPAddress)" />
+        </div>
+    </div>
+    <p/>
+    <a class="btn btn-secondary" href="/employees">Back</a>
+    <button class="btn btn-primary" type="submit">Submit</button>
+</EditForm>
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    public List<PositionDto> Positions { get; set; } = new();
+    public EmployeeDto Employee { get; set; } = new();
+
+    public string? ServerErrorMessage { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Employee = await Http.GetFromJsonAsync<EmployeeDto>($"api/employees/{Id}") ?? new EmployeeDto();
+        Positions = await Http.GetFromJsonAsync<List<PositionDto>>("api/positions") ?? new List<PositionDto>();
+    }
+
+    public async Task HandleFormSubmit()
+    {
+        Employee.Position = Positions.FirstOrDefault(x => x.ID == Employee.PositionID);
+        var response = await Http.PutAsJsonAsync("api/employees", Employee);
+
+        if (response.IsSuccessStatusCode)
+        {
+            NavigationManager.NavigateTo("/employees");
+        }
+        else if (response.StatusCode == System.Net.HttpStatusCode.Conflict)
+        {
+            var errorBody = await response.Content.ReadFromJsonAsync<Dictionary<string, string>>();
+
+            ServerErrorMessage = errorBody?.GetValueOrDefault("message", $"An unexpected error occured: {response.ReasonPhrase}");
+        }
+        else
+        {
+            ServerErrorMessage = $"An unexpected error occured: {response.ReasonPhrase}";
+        }
+    }
+}
